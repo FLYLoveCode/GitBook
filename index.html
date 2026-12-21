@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gitbook · 刷 GitHub 热门</title>
+<meta name="theme-color" content="#ff2442">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon.svg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Gitbook">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#f7f7f8;color:#222}
+header{position:sticky;top:0;z-index:10;background:#fff;padding:calc(10px + env(safe-area-inset-top)) 14px 8px;border-bottom:1px solid #f0f0f0}
+.logo{font-size:20px;font-weight:800;color:#ff2442}
+.logo span{color:#222;font-size:13px;font-weight:500;margin-left:6px}
+.tabs{display:flex;gap:18px;margin-top:10px;overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{font-size:16px;color:#888;padding:4px 2px;white-space:nowrap;cursor:pointer;border-bottom:3px solid transparent}
+.tab.on{color:#222;font-weight:700;border-color:#ff2442}
+.chips{display:flex;gap:8px;margin-top:10px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.chips::-webkit-scrollbar{display:none}
+.chip{font-size:13px;color:#555;background:#f2f2f3;border-radius:999px;padding:5px 13px;white-space:nowrap;cursor:pointer}
+.chip.on{background:#ff2442;color:#fff;font-weight:600}
+.search{margin-top:10px}
+.search input{width:100%;border:none;background:#f2f2f3;border-radius:999px;padding:9px 16px;font-size:14px;outline:none}
+.meta{font-size:12px;color:#aaa;margin-top:8px}
+.feed{columns:2;column-gap:10px;padding:12px 10px calc(30px + env(safe-area-inset-bottom));max-width:900px;margin:0 auto}
+@media(min-width:700px){.feed{columns:3}}
+.card{break-inside:avoid;background:#fff;border-radius:14px;margin-bottom:10px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.05);cursor:pointer}
+.cover{height:96px;display:flex;align-items:center;justify-content:center;position:relative}
+.cover img{width:56px;height:56px;border-radius:50%;background:#fff;padding:3px}
+.rank{position:absolute;top:8px;left:8px;background:rgba(0,0,0,.55);color:#fff;font-size:12px;font-weight:700;border-radius:8px;padding:2px 8px}
+.gain{position:absolute;top:8px;right:8px;background:#ff2442;color:#fff;font-size:12px;font-weight:700;border-radius:8px;padding:2px 8px}
+.body{padding:10px 12px 12px}
+.name{font-size:15px;font-weight:700;line-height:1.35;word-break:break-all}
+.desc{font-size:13px;color:#666;line-height:1.5;margin-top:5px;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.row{display:flex;align-items:center;gap:10px;margin-top:9px;font-size:12px;color:#999}
+.lang::before{content:"●";margin-right:3px;color:#ff8fa3}
+.fav{margin-left:auto;font-size:18px;color:#ccc;background:none;border:none;cursor:pointer;padding:2px}
+.fav.on{color:#ff2442}
+.empty{text-align:center;color:#aaa;padding:60px 20px;font-size:14px;line-height:1.8}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">Gitbook<span>刷小红书的方式看 GitHub</span></div>
+  <nav class="tabs" id="tabs">
+    <div class="tab on" data-p="daily">今日热门</div>
+    <div class="tab" data-p="weekly">本周热门</div>
+    <div class="tab" data-p="monthly">本月热门</div>
+    <div class="tab" data-p="all">全站</div>
+    <div class="tab" data-p="fav">收藏</div>
+  </nav>
+  <div class="chips" id="chips"></div>
+  <div class="search"><input id="q" type="search" placeholder="搜项目 / 作者 / 语言"></div>
+  <div class="meta" id="meta">加载中…</div>
+</header>
+<main class="feed" id="feed"></main>
+<script>
+const CATS=["全部","AI","效率","科技","安全","开发"];
+const CAT_RULES={
+ "AI":/ai|llm|gpt|agent|machine|deep|neural|model|chat|diffusion|transformer|人工智能|大模型/i,
+ "效率":/tool|productiv|note|task|todo|manager|workflow|automation|clipboard|效率|笔记|任务/i,
+ "安全":/secur|privacy|encrypt|vpn|proxy|password|auth|firewall|安全|隐私|加密/i,
+ "开发":/framework|library|sdk|api|compiler|runtime|database|dev|code|开发|框架/i,
+ "科技":/./
+};
+let data=null,period="daily",cat="全部",query="";
+const favs=new Set(JSON.parse(localStorage.getItem("gitbook-favs")||"[]"));
+const favStore=JSON.parse(localStorage.getItem("gitbook-fav-repos")||"{}");
+const GRADS=[["#ffe3e8","#ffc2cd"],["#e3f0ff","#c2dcff"],["#e6ffe9","#bff5c8"],["#fff3d6","#ffe3a3"],["#f0e6ff","#d9c2ff"],["#ffe9d6","#ffcf9e"]];
+function catOf(r){
+  const s=(r.fullName+" "+r.description+" "+r.language);
+  for(const c of ["AI","安全","效率","开发"]) if(CAT_RULES[c].test(s)) return c;
+  return "科技";
+}
+function fmt(n){return n>=1000?(n/1000).toFixed(1).replace(/\.0$/,"")+"k":n}
+function esc(s){return s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function render(){
+  const feed=document.getElementById("feed");
+  let list=[];
+  if(period==="fav") list=Object.values(favStore);
+  else if(data) list=data.periods[period]||[];
+  if(cat!=="全部") list=list.filter(r=>catOf(r)===cat);
+  if(query){const q=query.toLowerCase();list=list.filter(r=>(r.fullName+" "+r.description+" "+r.language).toLowerCase().includes(q));}
+  if(!list.length){feed.innerHTML='<div class="empty">'+(period==="fav"?"还没有收藏，点卡片右下角的爱心收藏项目":"没有符合的项目，换个分类或关键词试试")+"</div>";return;}
+  feed.innerHTML=list.map((r,i)=>{
+    const g=GRADS[i%GRADS.length];
+    const gain=r.gain?'<span class="gain">+'+fmt(r.gain)+' ★</span>':"";
+    return '<article class="card" data-url="'+esc(r.url)+'">'
+      +'<div class="cover" style="background:linear-gradient(135deg,'+g[0]+','+g[1]+')">'
+      +'<span class="rank">#'+(i+1)+'</span>'+gain
+      +'<img loading="lazy" src="'+esc(r.avatar)+'" alt="">'
+      +'</div><div class="body">'
+      +'<div class="name">'+esc(r.fullName)+'</div>'
+      +(r.description?'<div class="desc">'+esc(r.description)+'</div>':"")
+      +'<div class="row">'+(r.language?'<span class="lang">'+esc(r.language)+'</span>':"")
+      +'<span>★ '+fmt(r.stars)+'</span><span>⑂ '+fmt(r.forks)+'</span>'
+      +'<button class="fav'+(favs.has(r.fullName)?" on":"")+'" data-fav="'+esc(r.fullName)+'" aria-label="收藏">♥</button>'
+      +'</div></div></article>';
+  }).join("");
+  feed.querySelectorAll(".card").forEach(c=>c.addEventListener("click",e=>{
+    if(e.target.closest(".fav"))return;
+    window.open(c.dataset.url,"_blank");
+  }));
+  feed.querySelectorAll(".fav").forEach(b=>b.addEventListener("click",()=>{
+    const name=b.dataset.fav;
+    if(favs.has(name)){favs.delete(name);delete favStore[name];}
+    else{
+      favs.add(name);
+      const all=[...(data?Object.values(data.periods).flat():[])];
+      const r=all.find(x=>x.fullName===name);
+      if(r)favStore[name]=r;
+    }
+    localStorage.setItem("gitbook-favs",JSON.stringify([...favs]));
+    localStorage.setItem("gitbook-fav-repos",JSON.stringify(favStore));
+    render();
+  }));
+}
+document.getElementById("chips").innerHTML=CATS.map(c=>'<div class="chip'+(c==="全部"?" on":"")+'" data-c="'+c+'">'+c+"</div>").join("");
+document.getElementById("tabs").addEventListener("click",e=>{
+  const t=e.target.closest(".tab");if(!t)return;
+  document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on",x===t));
+  period=t.dataset.p;render();
+});
+document.getElementById("chips").addEventListener("click",e=>{
+  const t=e.target.closest(".chip");if(!t)return;
+  document.querySelectorAll(".chip").forEach(x=>x.classList.toggle("on",x===t));
+  cat=t.dataset.c;render();
+});
+document.getElementById("q").addEventListener("input",e=>{query=e.target.value.trim();render();});
+fetch("data.json").then(r=>r.json()).then(d=>{
+  data=d;
+  document.getElementById("meta").textContent="数据更新于 "+d.updatedAt+"（北京时间）· 每天自动刷新";
+  render();
+}).catch(()=>{
+  document.getElementById("meta").textContent="数据加载失败，请稍后刷新";
+  render();
+});
+</script>
+</body>
+</html>

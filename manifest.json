@@ -1,0 +1,17 @@
+{
+  "name": "Gitbook",
+  "short_name": "Gitbook",
+  "description": "刷小红书的方式看 GitHub 热门项目",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#f7f7f8",
+  "theme_color": "#ff2442",
+  "icons": [
+    {
+      "src": "icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
